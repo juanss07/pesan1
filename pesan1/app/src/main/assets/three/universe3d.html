@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bloom Archive 3D</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #140b16;
+      touch-action: none;
+    }
+    #webgl-host {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div id="webgl-host"></div>
+
+  <script type="module">
+    import * as THREE from './three.module.min.js';
+    import { OrbitControls } from './OrbitControls.js';
+    import { RoomEnvironment } from './RoomEnvironment.js';
+
+    const host = document.getElementById('webgl-host');
+
+    // --- Renderer & Tone Mapping ---
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false,
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    host.appendChild(renderer.domElement);
+
+    // --- Scene, Twilight Garden Fog & Studio Environment ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x140b16);
+    scene.fog = new THREE.FogExp2(0x140b16, 0.032);
+
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envTarget.texture;
+    scene.environmentIntensity = 0.72;
+    roomEnv.dispose();
+
+    // --- Camera & Damped OrbitControls ---
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
+    camera.position.set(0.35, 2.35, 5.1);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.minDistance = 2.6;
+    controls.maxDistance = 9.5;
+    controls.minPolarAngle = 0.25;
+    controls.maxPolarAngle = Math.PI * 0.58;
+    controls.target.set(0, 0.85, 0);
+
+    // --- Studio PBR Lighting ---
+    const hemiLight = new THREE.HemisphereLight(0xf3c7d8, 0x140b16, 0.92);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffe9d6, 2.35);
+    keyLight.position.set(3.5, 5.8, 3.8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 16;
+    keyLight.shadow.camera.left = -3.8;
+    keyLight.shadow.camera.right = 3.8;
+    keyLight.shadow.camera.top = 3.8;
+    keyLight.shadow.camera.bottom = -3.8;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.PointLight(0xe8a4b8, 1.5, 14, 1.6);
+    rimLight.position.set(-3.2, 2.6, -2.6);
+    scene.add(rimLight);
+
+    // --- Procedural CanvasTextures (Zero External Assets) ---
+    function createFloralVinylTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#5a4e58';
+      ctx.fillRect(0, 0, 512, 512);
+      const cx = 256, cy = 256;
+      for (let r = 68; r < 248; r += 2.2) {
+        const v = Math.floor(108 + Math.sin(r * 1.9) * 52 + (r % 9 < 2 ? 24 : 0));
+        ctx.strokeStyle = `rgb(${v},${v},${v})`;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.NoColorSpace;
+      return tex;
+    }
+
+    function createPetalVeinTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#c8c8c8';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#929292';
+      ctx.lineWidth = 1.4;
+      for (let i = -5; i <= 5; i++) {
+        ctx.beginPath();
+        ctx.moveTo(128, 256);
+        ctx.quadraticCurveTo(128 + i * 16, 128, 128 + i * 24, 12);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.NoColorSpace;
+      return tex;
+    }
+
+    function createContactShadowTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 124);
+      grad.addColorStop(0, 'rgba(8, 3, 12, 0.78)');
+      grad.addColorStop(0.55, 'rgba(14, 6, 18, 0.36)');
+      grad.addColorStop(1, 'rgba(20, 11, 22, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const vinylBumpTex = createFloralVinylTexture();
+    const petalBumpTex = createPetalVeinTexture();
+    const contactShadowTex = createContactShadowTexture();
+
+    // --- Shared Botanical & Metallic Materials ---
+    const matRosePetal = new THREE.MeshStandardMaterial({
+      color: 0xe898ae,
+      metalness: 0.08,
+      roughness: 0.42,
+      bumpMap: petalBumpTex,
+      bumpScale: 0.012,
+      side: THREE.DoubleSide,
+    });
+    const matBlushPetal = new THREE.MeshStandardMaterial({
+      color: 0xf7cdd8,
+      metalness: 0.05,
+      roughness: 0.38,
+      bumpMap: petalBumpTex,
+      bumpScale: 0.01,
+      side: THREE.DoubleSide,
+    });
+    const matChampagneGold = new THREE.MeshStandardMaterial({
+      color: 0xe8c48d,
+      metalness: 0.88,
+      roughness: 0.22,
+    });
+    const matRoseGold = new THREE.MeshStandardMaterial({
+      color: 0xd99b9b,
+      metalness: 0.86,
+      roughness: 0.24,
+    });
+    const matSageLeaf = new THREE.MeshStandardMaterial({
+      color: 0x6f9e7d,
+      metalness: 0.08,
+      roughness: 0.56,
+      side: THREE.DoubleSide,
+    });
+    const matPlinthWood = new THREE.MeshStandardMaterial({
+      color: 0x261529,
+      metalness: 0.1,
+      roughness: 0.74,
+    });
+    const matVinylDisc = new THREE.MeshStandardMaterial({
+      color: 0x1a101d,
+      metalness: 0.14,
+      roughness: 0.28,
+      bumpMap: vinylBumpTex,
+      bumpScale: 0.014,
+      roughnessMap: vinylBumpTex,
+    });
+    const matSilver = new THREE.MeshStandardMaterial({
+      color: 0xf0e4ea,
+      metalness: 0.9,
+      roughness: 0.2,
+    });
+    const matPollenGlow = new THREE.MeshStandardMaterial({
+      color: 0xfff0d4,
+      metalness: 0.2,
+      roughness: 0.25,
+      emissive: 0xf3c68f,
+      emissiveIntensity: 0.65,
+    });
+
+    // --- Reusable Sculpted Petal & Leaf Geometry Builders ---
+    function createPetalGeometry(width = 0.24, length = 0.44, cup = 0.07) {
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.bezierCurveTo(width * 0.85, length * 0.25, width * 0.95, length * 0.82, 0, length);
+      shape.bezierCurveTo(-width * 0.95, length * 0.82, -width * 0.85, length * 0.25, 0, 0);
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.012,
+        bevelEnabled: true,
+        bevelThickness: 0.006,
+        bevelSize: 0.006,
+        bevelSegments: 2,
+        curveSegments: 14,
+      });
+      // Gently cup petal curvature
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const ny = y / length;
+        const zOffset = -Math.sin(ny * Math.PI) * cup + (x * x) * 0.45;
+        pos.setZ(i, pos.getZ(i) + zOffset);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const sharedPetalGeo = createPetalGeometry(0.22, 0.42, 0.075);
+    const sharedInnerPetalGeo = createPetalGeometry(0.16, 0.30, 0.085);
+    const sharedLeafGeo = createPetalGeometry(0.14, 0.36, 0.03);
+
+    function buildFlowerHead(outerMat = matRosePetal, innerMat = matBlushPetal, petalCountOuter = 8, petalCountInner = 5) {
+      const head = new THREE.Group();
+      const calyx = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.14, 12), matSageLeaf);
+      calyx.rotation.x = Math.PI;
+      calyx.position.y = -0.04;
+      head.add(calyx);
+
+      for (let i = 0; i < petalCountOuter; i++) {
+        const ang = (i / petalCountOuter) * Math.PI * 2;
+        const p = new THREE.Mesh(sharedPetalGeo, outerMat);
+        p.rotation.order = 'YXZ';
+        p.rotation.y = ang;
+        p.rotation.x = 0.95;
+        p.position.y = 0.01;
+        p.castShadow = true;
+        head.add(p);
+      }
+
+      for (let i = 0; i < petalCountInner; i++) {
+        const ang = (i / petalCountInner) * Math.PI * 2 + 0.35;
+        const p = new THREE.Mesh(sharedInnerPetalGeo, innerMat);
+        p.rotation.order = 'YXZ';
+        p.rotation.y = ang;
+        p.rotation.x = 0.48;
+        p.position.y = 0.04;
+        p.castShadow = true;
+        head.add(p);
+      }
+
+      const stamen = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 16), matPollenGlow);
+      stamen.position.y = 0.08;
+      head.add(stamen);
+      return head;
+    }
+
+    // --- Ground Garden Pedestal & Soft Contact Shadow ---
+    const stageGround = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.8, 4.1, 0.08, 48),
+      new THREE.MeshStandardMaterial({ color: 0x190e1c, metalness: 0.1, roughness: 0.88 })
+    );
+    stageGround.position.y = -0.04;
+    stageGround.receiveShadow = true;
+    scene.add(stageGround);
+
+    const stageRim = new THREE.Mesh(
+      new THREE.TorusGeometry(3.8, 0.016, 12, 72),
+      matRoseGold
+    );
+    stageRim.rotation.x = Math.PI / 2;
+    stageRim.position.y = 0.005;
+    scene.add(stageRim);
+
+    const contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 3.4),
+      new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, depthWrite: false })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.004;
+    scene.add(contactShadow);
+
+    // --- InstancedMesh Drifting Petals & Garden Fireflies (280 instances) ---
+    const PETAL_COUNT = 280;
+    const petalInstanceGeo = new THREE.PlaneGeometry(0.085, 0.12);
+    const petalInstanceMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    const petalInstances = new THREE.InstancedMesh(petalInstanceGeo, petalInstanceMat, PETAL_COUNT);
+    const petalData = [];
+    const scratchMatrix = new THREE.Matrix4();
+    const scratchPos = new THREE.Vector3();
+    const scratchEuler = new THREE.Euler();
+    const scratchQuat = new THREE.Quaternion();
+    const scratchScale = new THREE.Vector3();
+    const scratchColor = new THREE.Color();
+
+    for (let i = 0; i < PETAL_COUNT; i++) {
+      const radius = 2.6 + Math.random() * 11.0;
+      const theta = Math.random() * Math.PI * 2;
+      const x = radius * Math.cos(theta);
+      const y = Math.random() * 6.5;
+      const z = radius * Math.sin(theta);
+      const isFirefly = i % 4 === 0;
+      petalData.push({
+        x, y, z,
+        fallSpeed: isFirefly ? 0.06 : 0.18 + Math.random() * 0.22,
+        swaySpeed: 0.8 + Math.random() * 1.4,
+        phase: Math.random() * Math.PI * 2,
+        scale: isFirefly ? 0.55 : 0.75 + Math.random() * 0.9,
+        isFirefly,
+      });
+      scratchColor.setHex(
+        isFirefly ? 0xf6dcb8 : (i % 2 === 0 ? 0xe898ae : 0xf7cdd8)
+      );
+      petalInstances.setColorAt(i, scratchColor);
+    }
+    petalInstances.instanceColor.needsUpdate = true;
+    scene.add(petalInstances);
+
+    // =========================================================================
+    // 1. COMPOSITE MODEL: Botanical Blossom Vinyl Player (9 parts)
+    // =========================================================================
+    function buildGramophoneGroup() {
+      const group = new THREE.Group();
+
+      // Part 1: Beveled octagonal plum-rosewood plinth
+      const shape = new THREE.Shape();
+      const s = 1.08, c = 0.22;
+      shape.moveTo(-s + c, -s);
+      shape.lineTo(s - c, -s);
+      shape.lineTo(s, -s + c);
+      shape.lineTo(s, s - c);
+      shape.lineTo(s - c, s);
+      shape.lineTo(-s + c, s);
+      shape.lineTo(-s, s - c);
+      shape.lineTo(-s, -s + c);
+      shape.closePath();
+
+      const plinthGeo = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.24,
+        bevelEnabled: true,
+        bevelThickness: 0.04,
+        bevelSize: 0.04,
+        bevelSegments: 3,
+      });
+      plinthGeo.rotateX(-Math.PI / 2);
+      const plinth = new THREE.Mesh(plinthGeo, matPlinthWood);
+      plinth.position.y = 0.04;
+      plinth.castShadow = true;
+      plinth.receiveShadow = true;
+      group.add(plinth);
+
+      // Part 2: Stepped rose-gold platter collar (LatheGeometry)
+      const platterProfile = [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.88, 0.0),
+        new THREE.Vector2(0.92, 0.04),
+        new THREE.Vector2(0.86, 0.09),
+        new THREE.Vector2(0.0, 0.09),
+      ];
+      const platter = new THREE.Mesh(new THREE.LatheGeometry(platterProfile, 48), matRoseGold);
+      platter.position.set(-0.08, 0.30, 0.02);
+      platter.castShadow = true;
+      group.add(platter);
+
+      // Spinning disc sub-group (Parts 3 & 4)
+      const discGroup = new THREE.Group();
+      discGroup.position.set(-0.08, 0.40, 0.02);
+
+      const vinyl = new THREE.Mesh(new THREE.CylinderGeometry(0.83, 0.83, 0.025, 48), matVinylDisc);
+      vinyl.castShadow = true;
+      discGroup.add(vinyl);
+
+      const label = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.028, 36), matRosePetal);
+      discGroup.add(label);
+      const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.08, 16), matChampagneGold);
+      spindle.position.y = 0.035;
+      discGroup.add(spindle);
+      group.add(discGroup);
+
+      // Part 5: Gimbal pedestal
+      const gimbalProfile = [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.14, 0.0),
+        new THREE.Vector2(0.11, 0.08),
+        new THREE.Vector2(0.08, 0.24),
+        new THREE.Vector2(0.12, 0.30),
+        new THREE.Vector2(0.0, 0.30),
+      ];
+      const gimbal = new THREE.Mesh(new THREE.LatheGeometry(gimbalProfile, 24), matChampagneGold);
+      gimbal.position.set(0.82, 0.31, -0.66);
+      gimbal.castShadow = true;
+      group.add(gimbal);
+
+      // Tonearm pivot (Parts 6, 7, 8)
+      const tonearmPivot = new THREE.Group();
+      tonearmPivot.position.set(0.82, 0.58, -0.66);
+      const armCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, -0.14),
+        new THREE.Vector3(0, 0.03, 0.12),
+        new THREE.Vector3(-0.08, 0.01, 0.56),
+        new THREE.Vector3(-0.24, -0.06, 0.84),
+      ]);
+      const armMesh = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 24, 0.022, 12, false), matSilver);
+      armMesh.castShadow = true;
+      tonearmPivot.add(armMesh);
+
+      const counterweight = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.11, 20), matRoseGold);
+      counterweight.rotation.x = Math.PI / 2;
+      counterweight.position.set(0, 0, -0.15);
+      tonearmPivot.add(counterweight);
+
+      const cartridge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.045, 0.12), matChampagneGold);
+      cartridge.position.set(-0.25, -0.075, 0.87);
+      cartridge.rotation.y = -0.32;
+      tonearmPivot.add(cartridge);
+      group.add(tonearmPivot);
+
+      // Part 9: Sculpted rose blossom accent on the corner of the plinth!
+      const cornerRose = buildFlowerHead(matRosePetal, matBlushPetal, 6, 4);
+      cornerRose.scale.setScalar(0.58);
+      cornerRose.position.set(-0.78, 0.36, 0.78);
+      cornerRose.rotation.set(0.25, 0.5, -0.2);
+      group.add(cornerRose);
+
+      group.userData = { discGroup, tonearmPivot, cornerRose };
+      return group;
+    }
+
+    // =========================================================================
+    // 2. COMPOSITE MODEL: Enchanted Blooming Rose Vase (8+ parts)
+    // =========================================================================
+    function buildOrreryGroup() {
+      const group = new THREE.Group();
+
+      // Part 1: Fluted champagne-gold vase (LatheGeometry)
+      const vaseProfile = [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.46, 0.0),
+        new THREE.Vector2(0.42, 0.09),
+        new THREE.Vector2(0.54, 0.42),
+        new THREE.Vector2(0.44, 0.72),
+        new THREE.Vector2(0.24, 0.96),
+        new THREE.Vector2(0.32, 1.06),
+        new THREE.Vector2(0.28, 1.06),
+        new THREE.Vector2(0.20, 0.94),
+        new THREE.Vector2(0.0, 0.94),
+      ];
+      const vase = new THREE.Mesh(new THREE.LatheGeometry(vaseProfile, 40), matChampagneGold);
+      vase.castShadow = true;
+      vase.receiveShadow = true;
+      group.add(vase);
+
+      // Part 2: Vase neck collar ring
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.025, 12, 36), matRoseGold);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = 0.96;
+      group.add(collar);
+
+      // Parts 3–5: 3 curved botanical stems + sage leaves
+      const stemSpecs = [
+        { top: new THREE.Vector3(0, 1.88, 0), mid: new THREE.Vector3(0.06, 1.42, 0.04), rot: [0.05, 0, 0], scale: 1.05 },
+        { top: new THREE.Vector3(-0.46, 1.62, 0.26), mid: new THREE.Vector3(-0.22, 1.32, 0.14), rot: [0.35, 0.4, 0.35], scale: 0.78 },
+        { top: new THREE.Vector3(0.48, 1.56, -0.22), mid: new THREE.Vector3(0.22, 1.28, -0.1), rot: [-0.32, -0.3, -0.38], scale: 0.74 },
+      ];
+
+      const bouquetGroup = new THREE.Group();
+      stemSpecs.forEach((spec, idx) => {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.88, 0),
+          spec.mid,
+          spec.top,
+        ]);
+        const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.022, 8, false), matSageLeaf);
+        stem.castShadow = true;
+        bouquetGroup.add(stem);
+
+        const leaf = new THREE.Mesh(sharedLeafGeo, matSageLeaf);
+        leaf.position.copy(spec.mid);
+        leaf.rotation.set(0.85, idx * 2.1, 0.3);
+        bouquetGroup.add(leaf);
+
+        const flower = buildFlowerHead(
+          idx === 1 ? matBlushPetal : matRosePetal,
+          idx === 1 ? matRosePetal : matBlushPetal,
+          8,
+          5
+        );
+        flower.position.copy(spec.top);
+        flower.rotation.set(spec.rot[0], spec.rot[1], spec.rot[2]);
+        flower.scale.setScalar(spec.scale);
+        bouquetGroup.add(flower);
+      });
+      group.add(bouquetGroup);
+
+      // Part 6: Delicate orbiting floral halo ring
+      const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.014, 10, 64), matRoseGold);
+      haloRing.position.y = 1.55;
+      haloRing.rotation.set(1.22, 0.28, 0);
+      group.add(haloRing);
+
+      group.userData = { bouquetGroup, haloRing };
+      return group;
+    }
+
+    // =========================================================================
+    // 3. COMPOSITE MODEL: Hanging Vine & Blooming Flower Bud (Surprise)
+    // =========================================================================
+    function buildLocketGroup() {
+      const group = new THREE.Group();
+
+      // Part 1: Botanical canopy ring
+      const mount = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 12, 36), matChampagneGold);
+      mount.rotation.x = Math.PI / 2;
+      mount.position.y = 2.62;
+      group.add(mount);
+
+      // Part 2: Golden vine stem (stretches downward when pulled)
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.0, 10), matChampagneGold);
+      stem.position.y = 2.04;
+      group.add(stem);
+
+      // Hanging blossom bud assembly
+      const budGroup = new THREE.Group();
+      budGroup.position.y = 1.48;
+
+      const petals = [];
+      for (let i = 0; i < 6; i++) {
+        const pivot = new THREE.Group();
+        pivot.rotation.y = (i / 6) * Math.PI * 2;
+        const p = new THREE.Mesh(sharedPetalGeo, i % 2 === 0 ? matRosePetal : matBlushPetal);
+        p.rotation.x = 0.25; // closed bud angle -> opens to 1.05!
+        pivot.add(p);
+        budGroup.add(pivot);
+        petals.push(p);
+      }
+
+      const dewCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), matPollenGlow);
+      dewCore.position.y = 0.14;
+      budGroup.add(dewCore);
+
+      group.add(budGroup);
+      group.userData = { stem, budGroup, petals, dewCore };
+      return group;
+    }
+
+    // =========================================================================
+    // 4. COMPOSITE MODEL: Twin Blossoms & Floral Heart Wreath (Orbits/Final)
+    // =========================================================================
+    function buildOrbitsHeartGroup() {
+      const group = new THREE.Group();
+
+      // Part 1: Delicate sage & gold wreath ring
+      const wreathRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.022, 12, 72), matChampagneGold);
+      wreathRing.position.y = 1.18;
+      wreathRing.rotation.x = 0.25;
+      group.add(wreathRing);
+
+      // Wreath leaves around perimeter
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const leaf = new THREE.Mesh(sharedLeafGeo, matSageLeaf);
+        leaf.position.set(Math.cos(ang) * 1.18, 1.18 + Math.sin(ang) * 1.14, 0);
+        leaf.rotation.z = ang - Math.PI * 0.25;
+        leaf.scale.setScalar(0.62);
+        group.add(leaf);
+      }
+
+      // Twin 3D Blossoms
+      const blossomA = buildFlowerHead(matRosePetal, matBlushPetal, 7, 5);
+      blossomA.scale.setScalar(0.72);
+      blossomA.position.set(-0.9, 1.18, 0.15);
+      blossomA.rotation.x = 0.85;
+      group.add(blossomA);
+
+      const blossomB = buildFlowerHead(matBlushPetal, matRosePetal, 7, 5);
+      blossomB.scale.setScalar(0.72);
+      blossomB.position.set(0.9, 1.18, -0.15);
+      blossomB.rotation.x = 0.85;
+      group.add(blossomB);
+
+      // Beveled 3D Rose-Gold Heart centerpiece
+      const hs = new THREE.Shape();
+      hs.moveTo(0, -0.34);
+      hs.bezierCurveTo(0.48, -0.02, 0.44, 0.40, 0.19, 0.40);
+      hs.bezierCurveTo(0.06, 0.40, 0, 0.26, 0, 0.21);
+      hs.bezierCurveTo(0, 0.26, -0.06, 0.40, -0.19, 0.40);
+      hs.bezierCurveTo(-0.44, 0.40, -0.48, -0.02, 0, -0.34);
+
+      const heartGeo = new THREE.ExtrudeGeometry(hs, {
+        depth: 0.14,
+        bevelEnabled: true,
+        bevelThickness: 0.055,
+        bevelSize: 0.045,
+        bevelSegments: 4,
+      });
+      heartGeo.center();
+      const heartMesh = new THREE.Mesh(heartGeo, matRoseGold);
+      heartMesh.position.set(0, 1.18, 0);
+      heartMesh.castShadow = true;
+      group.add(heartMesh);
+
+      const pedestal = new THREE.Mesh(
+        new THREE.LatheGeometry([
+          new THREE.Vector2(0, 0),
+          new THREE.Vector2(0.56, 0),
+          new THREE.Vector2(0.44, 0.08),
+          new THREE.Vector2(0.16, 0.14),
+          new THREE.Vector2(0, 0.14),
+        ], 32),
+        matPlinthWood
+      );
+      group.add(pedestal);
+
+      group.userData = { wreathRing, blossomA, blossomB, heartMesh };
+      return group;
+    }
+
+    const models = {
+      gramophone: buildGramophoneGroup(),
+      orrery: buildOrreryGroup(),
+      locket: buildLocketGroup(),
+      orbits: buildOrbitsHeartGroup(),
+    };
+    Object.values(models).forEach((m) => {
+      m.visible = false;
+      scene.add(m);
+    });
+
+    const appState = {
+      sceneKey: 'gramophone',
+      vinylSpinning: false,
+      surpriseRevealed: false,
+      orbitAligned: false,
+      exploreMode: false,
+      desiredCamPos: new THREE.Vector3(0.45, 2.35, 5.0),
+      desiredTarget: new THREE.Vector3(0, 0.65, 0),
+      shouldLerpCamera: false,
+    };
+
+    function computeResponsiveScale() {
+      const aspect = Math.max(0.35, window.innerWidth / Math.max(1, window.innerHeight));
+      const fov = aspect < 0.85 ? Math.min(54, 42 + (0.85 - aspect) * 22) : 40;
+      if (Math.abs(camera.fov - fov) > 0.1) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+      if (aspect < 0.85) {
+        return Math.min(1.38, 0.94 / Math.max(aspect, 0.56));
+      }
+      return aspect > 1.55 ? 0.94 : 1.0;
+    }
+
+    function applyScenePreset(key, recenter = true) {
+      appState.sceneKey = models[key] ? key : 'gramophone';
+      Object.entries(models).forEach(([k, grp]) => {
+        grp.visible = k === appState.sceneKey;
+      });
+      if (recenter) {
+        const d = computeResponsiveScale();
+        if (appState.sceneKey === 'gramophone') {
+          appState.desiredCamPos.set(0.45 * d, 2.35 * d, 5.0 * d);
+          appState.desiredTarget.set(0, 0.55, 0);
+        } else if (appState.sceneKey === 'orrery') {
+          appState.desiredCamPos.set(0.3 * d, 2.15 * d, 5.0 * d);
+          appState.desiredTarget.set(0, 1.15, 0);
+        } else if (appState.sceneKey === 'locket') {
+          appState.desiredCamPos.set(0, 1.85 * d, 4.7 * d);
+          appState.desiredTarget.set(0, 1.45, 0);
+        } else {
+          appState.desiredCamPos.set(0, 1.9 * d, 5.0 * d);
+          appState.desiredTarget.set(0, 1.05, 0);
+        }
+        appState.shouldLerpCamera = true;
+      }
+    }
+
+    applyScenePreset('gramophone', true);
+
+    window.Universe3D = {
+      setScene(key) {
+        applyScenePreset(key, true);
+      },
+      setFlags(vinylSpinning, surpriseRevealed, orbitAligned, exploreMode) {
+        appState.vinylSpinning = Boolean(vinylSpinning);
+        appState.surpriseRevealed = Boolean(surpriseRevealed);
+        appState.orbitAligned = Boolean(orbitAligned);
+        appState.exploreMode = Boolean(exploreMode);
+      },
+      resetCamera() {
+        applyScenePreset(appState.sceneKey, true);
+      },
+    };
+
+    let lastTime = performance.now();
+    let elapsed = 0;
+    let tonearmCurrentY = -0.46;
+    let bloomOpenAmount = 0;
+    let heartScaleCurrent = 0.3;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      elapsed += dt;
+      const damp = 1 - Math.exp(-5.0 * dt);
+
+      // Update InstancedMesh drifting petals & fireflies
+      for (let i = 0; i < PETAL_COUNT; i++) {
+        const p = petalData[i];
+        p.y -= p.fallSpeed * dt;
+        if (p.y < 0.05) p.y = 6.2;
+        const swayX = p.x + Math.sin(elapsed * p.swaySpeed + p.phase) * 0.25;
+        const swayZ = p.z + Math.cos(elapsed * p.swaySpeed * 0.8 + p.phase) * 0.25;
+        scratchPos.set(swayX, p.y, swayZ);
+        if (p.isFirefly) {
+          scratchEuler.set(0, elapsed + p.phase, 0);
+        } else {
+          scratchEuler.set(elapsed * 0.7 + p.phase, elapsed * 0.5, Math.sin(elapsed + p.phase) * 0.6);
+        }
+        scratchQuat.setFromEuler(scratchEuler);
+        const s = p.isFirefly ? p.scale * (0.6 + 0.4 * Math.sin(elapsed * 2.5 + p.phase)) : p.scale;
+        scratchScale.set(s, s, s);
+        scratchMatrix.compose(scratchPos, scratchQuat, scratchScale);
+        petalInstances.setMatrixAt(i, scratchMatrix);
+      }
+      petalInstances.instanceMatrix.needsUpdate = true;
+
+      if (appState.sceneKey === 'gramophone') {
+        const { discGroup, tonearmPivot, cornerRose } = models.gramophone.userData;
+        if (appState.vinylSpinning) {
+          discGroup.rotation.y -= dt * 1.65;
+        }
+        const targetTonearm = appState.vinylSpinning ? 0.08 : -0.46;
+        tonearmCurrentY += (targetTonearm - tonearmCurrentY) * damp;
+        tonearmPivot.rotation.y = tonearmCurrentY;
+        cornerRose.rotation.y += dt * 0.25;
+        if (!appState.exploreMode) {
+          models.gramophone.rotation.y = Math.sin(elapsed * 0.3) * 0.12;
+        }
+      } else if (appState.sceneKey === 'orrery') {
+        const { bouquetGroup, haloRing } = models.orrery.userData;
+        bouquetGroup.rotation.y += dt * 0.18;
+        haloRing.rotation.z += dt * 0.32;
+      } else if (appState.sceneKey === 'locket') {
+        const { stem, budGroup, petals, dewCore } = models.locket.userData;
+        const targetOpen = appState.surpriseRevealed ? 1.0 : 0.0;
+        bloomOpenAmount += (targetOpen - bloomOpenAmount) * damp;
+        const pullDrop = bloomOpenAmount * 0.34;
+        budGroup.position.y = 1.48 - pullDrop + Math.sin(elapsed * 1.6) * 0.03;
+        stem.scale.y = 1.0 + bloomOpenAmount * 0.34;
+        stem.position.y = 2.04 - pullDrop * 0.5;
+        budGroup.rotation.y += dt * (0.25 + bloomOpenAmount * 0.35);
+        petals.forEach((p) => {
+          p.rotation.x = 0.22 + bloomOpenAmount * 0.88;
+        });
+        dewCore.rotation.y += dt * 1.1;
+        dewCore.scale.setScalar(0.85 + bloomOpenAmount * 0.45);
+      } else if (appState.sceneKey === 'orbits') {
+        const { wreathRing, blossomA, blossomB, heartMesh } = models.orbits.userData;
+        wreathRing.rotation.z += dt * 0.18;
+        const sep = appState.orbitAligned ? 0.52 : 0.96;
+        blossomA.position.set(Math.cos(elapsed * 0.9) * sep, 1.18 + Math.sin(elapsed * 0.8) * 0.16, Math.sin(elapsed * 0.9) * sep * 0.55);
+        blossomB.position.set(-Math.cos(elapsed * 0.9) * sep, 1.18 - Math.sin(elapsed * 0.8) * 0.16, -Math.sin(elapsed * 0.9) * sep * 0.55);
+        blossomA.rotation.y += dt * 0.4;
+        blossomB.rotation.y -= dt * 0.4;
+        const targetHeartScale = appState.orbitAligned ? 1.16 : 0.46;
+        heartScaleCurrent += (targetHeartScale - heartScaleCurrent) * damp;
+        heartMesh.scale.setScalar(heartScaleCurrent + Math.sin(elapsed * 2.4) * 0.03);
+        heartMesh.rotation.y += dt * 0.55;
+      }
+
+      if (appState.shouldLerpCamera) {
+        camera.position.lerp(appState.desiredCamPos, damp);
+        controls.target.lerp(appState.desiredTarget, damp);
+        if (camera.position.distanceTo(appState.desiredCamPos) < 0.03) {
+          appState.shouldLerpCamera = false;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    controls.addEventListener('start', () => {
+      appState.shouldLerpCamera = false;
+    });
+
+    function handleViewportResize() {
+      const w = Math.max(1, host.clientWidth || window.innerWidth);
+      const h = Math.max(1, host.clientHeight || window.innerHeight);
+      camera.aspect = w / h;
+      computeResponsiveScale();
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+    }
+
+    window.addEventListener('resize', handleViewportResize);
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(handleViewportResize).observe(host);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

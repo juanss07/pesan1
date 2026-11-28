@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Universe Archive</string>
+
+    <!-- Navigation & Audio -->
+    <string name="cd_back_button">Go back to previous chapter</string>
+    <string name="cd_music_toggle_mute">Mute background music</string>
+    <string name="cd_music_toggle_unmute">Unmute background music</string>
+    <string name="cd_music_settings">Music controls</string>
+    <string name="music_playing">Playing</string>
+    <string name="music_paused">Paused</string>
+    <string name="music_muted">Muted</string>
+
+    <!-- Page 01: Welcome -->
+    <string name="welcome_title">Welcome to my secret garden.</string>
+    <string name="welcome_subtitle">I grew a little bouquet of moments just for you.</string>
+    <string name="welcome_instruction">Tap the blossom record to begin.</string>
+    <string name="welcome_begin_cta">Enter the Garden</string>
+    <string name="cd_vinyl_record">Interactive floral vinyl record player. Tap to spin and enter the garden.</string>
+
+    <!-- Page 02: Word Search -->
+    <string name="word_search_title">Blooming in the Garden</string>
+    <string name="word_search_subtitle">Connect the petals to find 3 words about you.</string>
+    <string name="word_search_hint">(Hint: ROSE, CUTE, MINE)</string>
+    <string name="word_search_found_all">Every flower is in bloom!</string>
+    <string name="word_search_progress_format">%1$d / %2$d blooms found</string>
+    <string name="word_search_found_format">You found %1$s!</string>
+    <string name="word_search_try_again">Keep searching among the petals…</string>
+    <string name="cta_continue">Continue</string>
+
+    <!-- Page 03: Our Memories -->
+    <string name="memories_title">Our Garden Memories</string>
+    <string name="memories_subtitle">Like wildflowers, every moment with you blooms brighter.</string>
+    <string name="memories_caption_1">A blooming afternoon</string>
+    <string name="memories_caption_2">Among the roses</string>
+    <string name="memories_replace_hint">Tap a photo to focus or swap with your own</string>
+    <string name="memories_scratch_hint">Rub both cards gently to reveal our memories (%1$d / %2$d)</string>
+    <string name="memories_scratch_card_label">Rub gently</string>
+    <string name="memories_change_photo">Replace photo</string>
+
+    <!-- Page 04: My Confession -->
+    <string name="confession_title">My Letter in Bloom</string>
+    <string name="confession_cta">Sweet OK</string>
+
+    <!-- Page 05: A Little Surprise -->
+    <string name="surprise_title">A Blooming Surprise</string>
+    <string name="surprise_subtitle">Pull the golden vine downwards to make the flower bloom.</string>
+    <string name="surprise_message">Like a flower turning toward the sun, my heart always turns to you.</string>
+    <string name="surprise_drag_hint">Pull down gently</string>
+    <string name="cd_golden_thread_orb">Hanging flower bud ornament. Drag downwards to bloom.</string>
+
+    <!-- Page 06: Two Blossoms, One Garden -->
+    <string name="orbits_title">Two Blossoms, One Garden</string>
+    <string name="orbits_question">Will you be my girlfriend?</string>
+    <string name="orbits_slider_instruction">Slide the blossom to say Yes →</string>
+    <string name="orbits_yes_button">Yes, I will 🌸</string>
+    <string name="orbits_no_button">No</string>
+    <string name="orbits_no_locked_hint">Pilihan No terkunci — cuma bisa pilih Yes 💕</string>
+    <string name="orbits_more_time">Need a little more time?</string>
+    <string name="orbits_no_pressure_title">Always Cherished</string>
+    <string name="orbits_no_pressure_body">No pressure at all — whatever your answer is, I am truly grateful our paths crossed and you will always be cherished.</string>
+    <string name="orbits_return">Return</string>
+
+    <!-- Popup -->
+    <string name="popup_title">It\'s a Yes! 🌸</string>
+    <string name="popup_subtitle">Our garden is in full bloom.</string>
+    <string name="popup_message">Maybe this is the beginning of something beautiful.</string>
+    <string name="popup_whatsapp_message_label">Pesan untuk WhatsApp</string>
+    <string name="popup_whatsapp_phone_label">Nomor WhatsApp (opsional, misal 0812…)</string>
+    <string name="popup_whatsapp_send">Kirim ke WhatsApp</string>
+    <string name="popup_close">Lanjut tanpa WA</string>
+
+    <!-- Page 07: Final Success -->
+    <string name="final_message">Out of all the flowers in the world, my heart chose only you.</string>
+    <string name="final_footer">Planted with love, just for you.</string>
+    <string name="final_whatsapp_cta">Buka WhatsApp &amp; Kirim Pesan</string>
+    <string name="final_restart">Restart Journey</string>
+
+    <!-- Three.js 3D Explore -->
+    <string name="cd_toggle_3d">Toggle 3D floral scene explorer</string>
+    <string name="explore_3d_label">3D</string>
+    <string name="explore_3d_story">Story</string>
+    <string name="explore_3d_reset">Reset view</string>
+
+    <!-- Lyria 3 AI Music Studio -->
+    <string name="cd_open_lyria_studio">Compose custom floral soundtrack with Lyria 3</string>
+    <string name="lyria_studio_title">Garden Soundtrack</string>
+    <string name="lyria_studio_subtitle">Compose a custom romantic track with Lyria 3 AI for your flower garden.</string>
+    <string name="lyria_prompt_label">Mood or instrument prompt</string>
+    <string name="lyria_compose_cta">Compose Music</string>
+    <string name="lyria_composing_cta">Composing…</string>
+    <string name="lyria_generating_status">Composing with %1$s…</string>
+    <string name="lyria_ready_status">Now playing track from %1$s</string>
+    <string name="lyria_use_original">Restore original</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "Universe Archive",
+  "description": "An interactive Enchanted Twilight Rose Garden romantic confession journey with 3D procedural blooms, blossom vinyl player, floral word search, rose garden polaroids, blooming bud surprise, and Lyria AI music studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
